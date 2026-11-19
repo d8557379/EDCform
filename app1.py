@@ -6,6 +6,7 @@ from datetime import date, time
 import openpyxl
 import uuid
 from datetime import date
+from io import BytesIO
 
 st.set_page_config(page_title="EDC Form", layout="wide")
 
@@ -273,20 +274,30 @@ if st.button("Save Record"):
 # --------------------------------------------------
 # Export
 # --------------------------------------------------
-if st.button("Export to Excel"):
-
+if st.button("Prepare Excel Download"):
     conn = sqlite3.connect("edc.db")
 
-    export_df = pd.read_sql(
-        "SELECT * FROM edc_records",
-        conn
-    )
+    try:
+        export_df = pd.read_sql(
+            "SELECT * FROM edc_records",
+            conn
+        )
+    except pd.errors.DatabaseError:
+        export_df = pd.DataFrame()
+    finally:
+        conn.close()
 
+    excel_buffer = BytesIO()
     export_df.to_excel(
-        "EDC_Export.xlsx",
-        index=False
+        excel_buffer,
+        index=False,
+        engine="openpyxl"
     )
+    excel_buffer.seek(0)
 
-    conn.close()
-
-    st.success("Exported to EDC_Export.xlsx")
+    st.download_button(
+        "Download Excel File",
+        data=excel_buffer,
+        file_name="EDC_Export.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
