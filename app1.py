@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import sqlite3
+import json
 from datetime import date, time
 import openpyxl
 import uuid
@@ -227,7 +228,7 @@ if st.button("Save Record"):
         "DateOfBirth": str(dob),
         "Age": age,
         "Sex": sex,
-        "Race": race,
+        "Race": json.dumps(race),
         "Ethnicity": ethnicity,
 
         "TubeType": tube_type,
