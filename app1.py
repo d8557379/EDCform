@@ -131,7 +131,6 @@ with st.sidebar:
                     "TubeType",
                     "CollectionDate",
                     "CollectionTime",
-                    "DrawDate",
                     "CentrifugationDate",
                     "CentrifugationTime",
                     "GMinutes",
@@ -508,17 +507,7 @@ with st.form("edc_form",
     # Sample Information
     # --------------------------------------------------
     st.header("Sample Information")
-    collection_date = st.date_input(
-            "9. Collection Date",
-            format="MM/DD/YYYY",
-            key="collection_date"
-        )
 
-    collection_time = st.time_input(
-            "10. collection Time",
-            value=time(0, 0, 0),
-            step=1
-        )
     tube_type = st.selectbox(
         "8. Tube Type",
         [
@@ -547,17 +536,17 @@ with st.form("edc_form",
         disabled=False
     )
 
-    draw_date = st.date_input(
-        "9. Draw Date",
-        format="MM/DD/YYYY",
-        key="draw_date"
-    )
+    collection_date = st.date_input(
+            "9. Collection Date",
+            format="MM/DD/YYYY",
+            key="collection_date"
+        )
 
-    draw_time = st.time_input(
-        "10. Draw Time",
-        value=time(0, 0, 0),
-        step=1
-    )
+    collection_time = st.time_input(
+            "10. collection Time",
+            value=time(0, 0, 0),
+            step=1
+        )
 
     centrifugation_date = st.date_input(
         "11. Centrifugation Date",
@@ -665,8 +654,6 @@ if submitted:
         "TubeType": tube_type,
         "CollectionDate": str(collection_date),
         "CollectionTime": str(collection_time),
-        "DrawDate": str(draw_date),
-        "DrawTime": str(draw_time),
         "CentrifugationDate": str(centrifugation_date),
         "CentrifugationTime": str(centrifugation_time),
         "GMinutes": g_minutes,
