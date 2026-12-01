@@ -2,302 +2,647 @@ import streamlit as st
 import pandas as pd
 import sqlite3
 import json
-from datetime import date, time
-import openpyxl
+from datetime import date, time, datetime
 import uuid
-from datetime import date
+import os
 from io import BytesIO
 
 st.set_page_config(page_title="EDC Form", layout="wide")
 
-st.title("Electronic Data Capture (EDC) Form")
+#st.title("Electronic Data Capture (EDC) Form")
+st.markdown("""
+<div style="
+    background:#000075;
+    padding:24px 28px;
+    border-radius:8px;
+    margin-bottom:24px;
+">
+
+<h1 style="
+    color:#FFFFFF;
+    margin:0;
+    font-family:'Wallace Sans', Arial, sans-serif;
+    font-weight:300;
+    font-size:32pt;
+    line-height:1.1;
+">
+Electronic Data Capture (EDC)
+</h1>
+
+<p style="
+    color:#d6dbfc;
+    margin-top:10px;
+    margin-bottom:0;
+    font-family:'Wallace Sans', Arial, sans-serif;
+    font-weight:300;
+    font-size:19pt;
+    line-height:1.2;
+">
+Abbott Diagnostics Research
+</p>
+
+<div style="
+    margin-top:14px;
+    width:80px;
+    height:3px;
+    background:#97a3f5;
+    border-radius:2px;
+"></div>
+
+</div>
+""", unsafe_allow_html=True)
+
+
+with st.sidebar:
+    st.image("ABBOTT_FIXED_SIGNATURE_LOGO_RGB.png", width=360)
+    #st.markdown("---")
+# ==========================================
+# Sidebar
+# ==========================================
+with st.sidebar:
+
+    st.header("Administration")
+
+    with st.expander("⚠️ Factory Reset Database"):
+
+        confirm_delete = st.checkbox(
+            "I understand this action cannot be undone.",
+            key="reset_confirm")
+
+        if st.button(
+            "Factory Reset",
+            type="primary"
+        ):
+
+            if not confirm_delete:
+                st.error(
+                    "Please confirm deletion first."
+                )
+            else:
+                # Remove SQLite database file
+                if os.path.exists("edc.db"):
+                    os.remove("edc.db")
+
+                # Create empty CSV template
+                columns = [
+                    "UniqueIdentifier",
+                    "SID",
+                    "DateOfBirth",
+                    "Age",
+                    "Sex",
+                    "Race",
+                    "Ethnicity",
+                    "TubeType",
+                    "DrawDate",
+                    "DrawTime",
+                    "CentrifugationDate",
+                    "CentrifugationTime",
+                    "GMinutes",
+                    "FreezeDate",
+                    "FreezeTime"
+                ]
+
+                empty_df = pd.DataFrame(
+                    columns=columns
+                )
+
+                csv_data = empty_df.to_csv(
+                    index=False
+                ).encode("utf-8")
+
+                st.success(
+                    "EDC database has been reset successfully."
+                )
 
 # --------------------------------------------------
-# Demographic Information
+# Form
 # --------------------------------------------------
-st.header("Demographic Information")
+with st.form("edc_form",
+                 clear_on_submit=True):
+        
+    # --------------------------------------------------
+    # Demographic Information
+    # --------------------------------------------------
+    st.header("Demographic Information")
 
-col1, col2 = st.columns(2)
+    col1, col2 = st.columns(2)
 
-with col1:
-    if "unique_id" not in st.session_state:
-        st.session_state.unique_id = str(uuid.uuid4())[:8].upper()
+    with col1:
+        if "unique_id" not in st.session_state:
+            st.session_state.unique_id = str(uuid.uuid4())[:8].upper()
 
-    unique_id = st.text_input(
-        "1. Unique Identifier",
-        value=st.session_state.unique_id,
-        disabled=True
+        unique_id = st.text_input(
+            "1. Unique Identifier",
+            value=st.session_state.unique_id,
+            disabled=True
+            )
+
+        sid = st.text_input(
+        "2. SID"
         )
 
-    dob = st.date_input("2. Date of Birth",
-                        value="today",
-                        format="MM/DD/YYYY",
-                        min_value=date(1900, 1, 1),
-                        max_value="today")
-    today = date.today()
+        dob = st.date_input("3. Date of Birth",
+                            value="today",
+                            format="MM/DD/YYYY",
+                            min_value=date(1900, 1, 1),
+                            max_value="today")
+    
+        age = st.number_input(
+            "4. Age",
+            min_value=18,
+            step=1,
+            format="%d"
+            )
 
-    age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+        ageunit = st.selectbox(
+            "Age Unit",
+            ["Years",
+            "Months",
+            "Days"
+            ]
+            )
 
-    st.number_input(
-    "3. Age",
-    value=age,
-    disabled=False
-    )
+    with col2:
+        sex = st.selectbox(
+            "5. Sex",
+            ["", "Male", "Female", "Intersex", "Unknown"]
+        )
 
-with col2:
-    sex = st.selectbox(
-        "4. Sex",
-        ["", "Male", "Female", "Other"]
-    )
+        race = st.multiselect(
+            "6. Race (Select all that apply)",
+            [
+                "American Indian or Alaska Native",
+                "Asian",
+                "Black or African American",
+                "Native Hawaiian or Other Pacific Islander",
+                "White",
+                "Not Reported",
+                "Unknown"
+            ],
+            max_selections=3
+        )
 
-    race = st.multiselect(
-        "5. Race (Select all that apply)",
+        ethnicity = st.selectbox(
+        "7. Ethnicity",
         [
-            "American Indian or Alaska Native",
-            "Asian",
-            "Black or African American",
-            "Native Hawaiian or Other Pacific Islander",
-            "White",
-            "Some Other Race",
-            "Unknown",
-            "Prefer Not to Answer"
-        ],
-        max_selections=3
-    )
-
-    ethnicity = st.selectbox(
-    "6. Ethnicity",
-    [
-    "",
-    "Hispanic or Latino",
-    "Not Hispanic or Latino",
-    "Unknown",
-    "Prefer Not to Answer"
-    ]
-    )
-
-# --------------------------------------------------
-# Sample Information
-# --------------------------------------------------
-st.header("Sample Information")
-
-tube_type = st.selectbox(
-    "7. Tube Type",
-    [
         "",
-        "Serum Separator Tube (SST, Gold/Tiger Top)",
-        "Serum Tube (Red Top)",
-        "K2 EDTA (Lavender Top)",
-        "K3 EDTA (Lavender Top)",
-        "Lithium Heparin PST (Light Green Top)",
-        "Lithium Heparin (Green Top)",
-        "Sodium Heparin (Green Top)",
-        "Sodium Citrate 3.2% (Light Blue Top)",
-        "Fluoride/Oxalate (Gray Top)",
-        "PAXgene RNA Tube",
-        "PAXgene DNA Tube",
-        "BD Barricor Plasma Tube",
-        "CPT Cell Preparation Tube",
-        "Microtainer EDTA",
-        "Microtainer Serum",
-        "Other"
-    ]
-)
+        "Hispanic or Latino",
+        "Not Hispanic or Latino",
+        "Not Reported",
+        "Unknown"
+        ]
+        )
+    st.divider()  # horizontal rule
 
-draw_date = st.date_input(
-    "8. Draw Date",
-    format="MM/DD/YYYY",
-    key="draw_date"
-)
+    # --------------------------------------------------
+    # Demographic Information
+    # --------------------------------------------------
+    st.header("Clinical Information")
 
-draw_time = st.time_input(
-    "9. Draw Time",
-    value=time(0, 0, 0),
-    step=1
-)
+# =====================================================
+# SUBJECT ELIGIBILITY
+# =====================================================
 
-centrifugation_date = st.date_input(
-    "10. Centrifugation Date",
-    format="MM/DD/YYYY",
-)
+    st.subheader("Subject Eligibility")
 
-centrifugation_time = st.time_input(
-    "11. Centrifugation Time",
-    key="centrifugation_time",
-    value=time(0, 0, 0),
-    step=1
-)
+    with st.expander("Inclusion Criteria", expanded=True):
 
-g_minutes = st.selectbox(
-    "12. G-Minutes",
-    ["", 500, 1000, 1500, 2000, 2500]
-)
+        age_check = st.radio(
+            "Age 18 and older",
+            ["Yes", "No"],
+            horizontal=True
+        )
+        asymptomatic = st.radio(
+            "No current or prior HF signs/symptoms",
+            ["Yes", "No"],
+            horizontal=True
+        )
 
-centrifugation_speed = st.number_input(
-    "13. Centrifugation Speed (RPM/RCF)",
-    min_value=0,
-    step=1,
-    format="%d"
-)
+        st.markdown("##### Heart Failure Risk Factors")
 
-centrifugation_duration = st.number_input(
-    "14. Centrifugation Duration (minutes)",
-    min_value=0,
-    format="%d"
-)
+        col1, col2 = st.columns(2)
 
-freeze_date = st.date_input(
-    "15. Freeze Date",
-        format="MM/DD/YYYY",    
-)
+        with col1:
+            hypertension = st.checkbox("Hypertension")
+            prediabetes = st.checkbox("Pre-diabetes")
+            type1_dm = st.checkbox("Type 1 Diabetes Mellitus")
+            type2_dm = st.checkbox("Type 2 Diabetes Mellitus")
+            obesity = st.checkbox("Obesity")
+            ckd = st.checkbox("Chronic Kidney Disease")
 
-freeze_time = st.time_input(
-    "16. Freeze Time",
-    key="freeze_time",
-    value=time(0, 0, 0),
-    step=1
-)
+        with col2:
+            ascvd = st.checkbox("Established ASCVD")
+            stable_cad = st.checkbox("Stable Coronary Artery Disease")
+            prior_mi = st.checkbox("Prior Myocardial Infarction")
+            cad = st.checkbox("Known Coronary Artery Disease")
+            afib = st.checkbox("Atrial Fibrillation")
+            arrhythmia = st.checkbox("Other Clinically Relevant Arrhythmia")
+            valve = st.checkbox("Valvular Heart Disease")
+            cardiotoxic = st.checkbox("Exposure to Cardiotoxic Therapy")
+            fam_cardiomyopathy = st.checkbox("Family History of Cardiomyopathy")
+            predisposition = st.checkbox("Known Predisposition to Cardiomyopathy")
 
-num_aliquots = st.number_input(
-    "17. Number of Aliquots",
-    min_value=0,
-    step=1
-)
+        # risk_factor_count = sum([
+        #     hypertension,
+        #     prediabetes,
+        #     type1_dm,
+        #     type2_dm,
+        #     obesity,
+        #     ckd,
+        #     ascvd,
+        #     stable_cad,
+        #     prior_mi,
+        #     cad,
+        #     afib,
+        #     arrhythmia,
+        #     valve,
+        #     cardiotoxic,
+        #     fam_cardiomyopathy,
+        #     predisposition
+        # ])
 
-freeze_thaw_cycles = st.number_input(
-    "18. Number of Freeze/Thaw Cycles",
-    min_value=0,
-    step=1
-)
+        # st.info(f"Risk Factors Selected: {risk_factor_count}")
 
-# --------------------------------------------------
-# Instrument Information
-# --------------------------------------------------
-st.header("Instrument Information")
+    # =====================================================
+    # EXCLUSION CRITERIA
+    # =====================================================
 
-testing_instrument = st.text_input(
-    "19. Testing Instrument"
-)
+    with st.expander("Exclusion Criteria", expanded=True):
 
-assay_name = st.text_input(
-    "20. Assay Name"
-)
+        ed_patient = st.checkbox("Patient in Emergency Department")
+        acute_care = st.checkbox("Patient in Acute Care Setting")
+        prior_current_hf = st.checkbox("Prior or current Symptomatic Heart Failure")
 
-sid = st.text_input(
-    "21. SID"
-)
+        dyspnea = st.checkbox("Acute Dyspnea")
+        acs = st.checkbox("Acute Coronary Syndrome within 30 days")
+        sepsis = st.checkbox("Sepsis / Acute Illness")
+        dialysis = st.checkbox("Dialysis-dependent Kidney Failure")
 
-test_completion_date = st.date_input(
-    "22. Test Completion Date",
-    format="MM/DD/YYYY", 
-)
+        # exclusion_present = any([
+        #     ed_patient,
+        #     acute_care,
+        #     prior_current_hf,
+        #     dyspnea,
+        #     acs,
+        #     sepsis,
+        #     dialysis
+        # ])
 
-test_completion_time = st.time_input(
-    "23. Test Completion Time",
-    key="completion_time",
-    value=time(0, 0, 0),
-    step=1
-)
+    # # =====================================================
+    # # SPECIMEN INFORMATION
+    # # =====================================================
 
-reported_result = st.text_input(
-    "24. Reported Result"
-)
+    # st.subheader("3. Specimen Information")
 
-result_units = st.text_input(
-    "25. Result Units"
-)
+    # col1, col2 = st.columns(2)
 
-result_flags = st.text_input(
-    "26. Result Flags"
-)
+    # with col1:
 
-reagent_lot = st.text_input(
-    "27. Reagent Lot"
-)
+    #     collection_date = st.date_input(
+    #         "Collection Date"
+    #     )
 
-dilution = st.text_input(
-    "28. Dilution"
-)
+
+
+    # with col2:
+    #     collection_time = st.time_input(
+    #         "Collection Time"
+    #     )
+
+    #     testing_date = st.date_input(
+    #         "Testing Completion Date"
+    #     )
+
+    #     testing_time = st.time_input(
+    #         "Testing Completion Time"
+    #     )
+
+    # collection_dt = datetime.combine(
+    #     collection_date,
+    #     collection_time
+    # )
+
+    # testing_dt = datetime.combine(
+    #     testing_date,
+    #     testing_time
+    # )
+
+    # hours_elapsed = (
+    #     testing_dt - collection_dt
+    # ).total_seconds() / 3600
+
+    # within_8_hours = (
+    #     hours_elapsed >= 0 and
+    #     hours_elapsed <= 8
+    # )
+
+    # if hours_elapsed >= 0:
+    #     st.write(
+    #         f"Elapsed Time: {hours_elapsed:.2f} hours"
+    #     )
+
+    # if within_8_hours:
+    #     st.success("Testing completed within 8 hours")
+    # else:
+    #     st.error("Testing NOT completed within 8 hours")
+
+    # # =====================================================
+    # # SPECIMEN HANDLING
+    # # =====================================================
+
+    # st.subheader("4. Specimen Handling")
+
+    # tested_fresh = st.radio(
+    #     "Tested Fresh",
+    #     ["Yes", "No"],
+    #     horizontal=True
+    # )
+
+    # stored_per_ifu = st.radio(
+    #     "Stored per IFU",
+    #     ["Yes", "No"],
+    #     horizontal=True
+    # )
+
+    # aliquot_created = st.radio(
+    #     "Aliquot Created",
+    #     ["Yes", "No"],
+    #     horizontal=True
+    # )
+
+    # if aliquot_created == "Yes":
+
+    #     frozen_future = st.radio(
+    #         "Frozen for Future Testing",
+    #         ["Yes", "No"],
+    #         horizontal=True
+    #     )
+
+    #     storage_temp = st.number_input(
+    #         "Storage Temperature (°C)",
+    #         value=-70.0
+    #     )
+
+    #     if storage_temp <= -70:
+    #         st.success("Storage temperature acceptable")
+    #     else:
+    #         st.warning(
+    #             "Temperature should be -70°C or colder"
+    #         )
+
+    # =====================================================
+    # SPECIMEN ACCOUNTABILITY
+    # =====================================================
+
+    # st.subheader("5. Specimen Accountability")
+
+    # specimen_status = st.selectbox(
+    #     "Specimen Status",
+    #     [
+    #         "Active",
+    #         "Consumed",
+    #         "Destroyed",
+    #         "Returned",
+    #         "Removed from Study"
+    #     ]
+    # )
+
+    # removal_reason = ""
+
+    # if specimen_status == "Removed from Study":
+
+    #     removal_reason = st.selectbox(
+    #         "Reason for Removal",
+    #         [
+    #             "Inadequate specimen volume",
+    #             "Improper specimen handling",
+    #             "Storage deviation",
+    #             "Labeling error",
+    #             "Specimen integrity issue",
+    #             "Testing not completed within 8 hours",
+    #             "Other"
+    #         ]
+    #     )
+
+    #     if removal_reason == "Other":
+    #         removal_other = st.text_area(
+    #             "Specify Other Reason"
+    #         )
+
+    #     replacement_required = st.radio(
+    #         "Replacement Required",
+    #         ["Yes", "No"],
+    #         horizontal=True
+    #     )
+
+    # =====================================================
+    # ENROLLMENT ELIGIBILITY
+    # =====================================================
+
+    # st.subheader("6. Eligibility Summary")
+
+    # eligible = (
+    #     age >= 18 and
+    #     asymptomatic == "Yes" and
+    #     risk_factor_count >= 1 and
+    #     not exclusion_present
+    # )
+
+    # if eligible:
+    #     st.success("✅ ELIGIBLE FOR ENROLLMENT")
+    # else:
+    #     st.error("❌ NOT ELIGIBLE FOR ENROLLMENT")
+
+    # summary = {
+    #     "Age >=18": age >= 18,
+    #     "Asymptomatic": asymptomatic == "Yes",
+    #     "Risk Factor Present": risk_factor_count >= 1,
+    #     "No Exclusions": not exclusion_present
+    # }
+
+    # st.json(summary)
+    st.divider()  # horizontal rule
+    # --------------------------------------------------
+    # Sample Information
+    # --------------------------------------------------
+    st.header("Sample Information")
+    collection_date = st.date_input(
+            "9. Collection Date",
+            format="MM/DD/YYYY",
+            key="collection_date"
+        )
+
+    collection_time = st.time_input(
+            "10. collection Time",
+            value=time(0, 0, 0),
+            step=1
+        )
+    tube_type = st.selectbox(
+        "8. Tube Type",
+        [
+            # "",
+            "Lithium Heparin",
+            "Lithium Heparin Separator",
+            # "Serum Separator Tube (SST, Gold/Tiger Top)",
+            # "Serum Tube (Red Top)",
+            # "K2 EDTA (Lavender Top)",
+            # "K3 EDTA (Lavender Top)",
+            # "Lithium Heparin PST (Light Green Top)",
+            # "Lithium Heparin (Green Top)",
+            # "Sodium Heparin (Green Top)",
+            # "Sodium Citrate 3.2% (Light Blue Top)",
+            # "Fluoride/Oxalate (Gray Top)",
+            # "PAXgene RNA Tube",
+            # "PAXgene DNA Tube",
+            # "BD Barricor Plasma Tube",
+            # "CPT Cell Preparation Tube",
+            # "Microtainer EDTA",
+            # "Microtainer Serum",
+            # "Other",
+        ],
+        placeholder="Lithium Heparin (Green Top)",
+        accept_new_options=False,
+        disabled=False
+    )
+
+    draw_date = st.date_input(
+        "9. Draw Date",
+        format="MM/DD/YYYY",
+        key="draw_date"
+    )
+
+    draw_time = st.time_input(
+        "10. Draw Time",
+        value=time(0, 0, 0),
+        step=1
+    )
+
+    centrifugation_date = st.date_input(
+        "11. Centrifugation Date",
+        format="MM/DD/YYYY",
+    )
+
+    centrifugation_time = st.time_input(
+        "12. Centrifugation Time",
+        key="centrifugation_time",
+        value=time(0, 0, 0),
+        step=1
+    )
+
+    g_minutes =  st.number_input(
+        "13. G-Minutes",
+        value=None
+        )
+
+    # centrifugation_speed = st.number_input(
+    #     "13. Centrifugation Speed (RPM/RCF)",
+    #     min_value=0,
+    #     step=1,
+    #     format="%d"
+    # )
+
+    # centrifugation_duration = st.number_input(
+    #     "14. Centrifugation Duration (minutes)",
+    #     min_value=0,
+    #     format="%d"
+    # )
+
+    freeze_date = st.date_input(
+        "14. Freeze Date",
+            format="MM/DD/YYYY", 
+            value=None, 
+            disabled=True
+    )
+
+    freeze_time = st.time_input(
+        "15. Freeze Time",
+        key="freeze_time",
+        #value=time(0, 0, 0),
+        value=None,
+        disabled=True,
+        step=1
+    )
+
+    st.divider()  # horizontal rule
+
+    # --------------------------------------------------
+    # Save
+    # --------------------------------------------------
+    # Form submit button
+    submitted = st.form_submit_button("Save Record")
+
 
 # --------------------------------------------------
 # Save
 # --------------------------------------------------
-if st.button("Save Record"):
+if submitted:
 
     data = {
         "UniqueIdentifier": unique_id,
+        "SID": sid,
         "DateOfBirth": str(dob),
         "Age": age,
+        "Age Unit": ageunit,
         "Sex": sex,
         "Race": json.dumps(race),
         "Ethnicity": ethnicity,
-
         "TubeType": tube_type,
         "DrawDate": str(draw_date),
         "DrawTime": str(draw_time),
         "CentrifugationDate": str(centrifugation_date),
         "CentrifugationTime": str(centrifugation_time),
         "GMinutes": g_minutes,
-        "CentrifugationSpeed": centrifugation_speed,
-        "CentrifugationDuration": centrifugation_duration,
         "FreezeDate": str(freeze_date),
         "FreezeTime": str(freeze_time),
-        "NumberAliquots": num_aliquots,
-        "FreezeThawCycles": freeze_thaw_cycles,
-
-        "TestingInstrument": testing_instrument,
-        "AssayName": assay_name,
-        "SID": sid,
-        "TestCompletionDate": str(test_completion_date),
-        "TestCompletionTime": str(test_completion_time),
-        "ReportedResult": reported_result,
-        "ResultUnits": result_units,
-        "ResultFlags": result_flags,
-        "ReagentLot": reagent_lot,
-        "Dilution": dilution
+        # Record audit fields
+        "RecordSaveDateTime": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     }
 
     df = pd.DataFrame([data])
 
-    # Save to SQLite
     conn = sqlite3.connect("edc.db")
     df.to_sql(
         "edc_records",
         conn,
         if_exists="append",
-        index=False
+        index=False,
     )
     conn.close()
 
     st.success("Record saved successfully.")
 
+    # Generate a new subject ID
+    st.session_state.unique_id = str(uuid.uuid4())[:8].upper()
+
+    # Refresh page
+    st.rerun()
+
 # --------------------------------------------------
 # Export
 # --------------------------------------------------
-if st.button("Prepare Excel Download"):
+if st.button("Prepare CSV File to download"):
+
     conn = sqlite3.connect("edc.db")
 
     try:
         export_df = pd.read_sql(
             "SELECT * FROM edc_records",
-            conn
+            conn,
         )
     except pd.errors.DatabaseError:
         export_df = pd.DataFrame()
     finally:
         conn.close()
 
-    excel_buffer = BytesIO()
-    export_df.to_excel(
-        excel_buffer,
-        index=False,
-        engine="openpyxl"
-    )
-    excel_buffer.seek(0)
+    csv_data = export_df.to_csv(
+        index=False
+    ).encode("utf-8")
 
     st.download_button(
-        "Download Excel File",
-        data=excel_buffer,
-        file_name="EDC_Export.xlsx",
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        label="Download CSV File",
+        data=csv_data,
+        file_name="EDC_Export.csv",
+        mime="text/csv"
     )
+
+st.divider()
