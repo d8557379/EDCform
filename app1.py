@@ -84,22 +84,62 @@ with st.sidebar:
                     os.remove("edc.db")
 
                 # Create empty CSV template
+
                 columns = [
+                    # Demographics
                     "UniqueIdentifier",
                     "SID",
                     "DateOfBirth",
                     "Age",
+                    "AgeUnit",
                     "Sex",
                     "Race",
                     "Ethnicity",
+
+                    # Inclusion Criteria
+                    "Age18AndOlder",
+                    "AsymptomaticHF",
+
+                    # Risk Factors
+                    "Hypertension",
+                    "Prediabetes",
+                    "Type1DM",
+                    "Type2DM",
+                    "Obesity",
+                    "CKD",
+                    "ASCVD",
+                    "StableCAD",
+                    "PriorMI",
+                    "KnownCAD",
+                    "AtrialFibrillation",
+                    "OtherArrhythmia",
+                    "ValvularHeartDisease",
+                    "CardiotoxicTherapy",
+                    "FamilyHistoryCardiomyopathy",
+                    "CardiomyopathyPredisposition",
+
+                    # Exclusion Criteria
+                    "EDPatient",
+                    "AcuteCarePatient",
+                    "PriorCurrentSymptomaticHF",
+                    "AcuteDyspnea",
+                    "ACSWithin30Days",
+                    "SepsisAcuteIllness",
+                    "DialysisDependentKidneyFailure",
+
+                    # Sample Information
                     "TubeType",
+                    "CollectionDate",
+                    "CollectionTime",
                     "DrawDate",
-                    "DrawTime",
                     "CentrifugationDate",
                     "CentrifugationTime",
                     "GMinutes",
                     "FreezeDate",
-                    "FreezeTime"
+                    "FreezeTime",
+
+                    # Audit
+                    "RecordSaveDateTime"
                 ]
 
                 empty_df = pd.DataFrame(
@@ -206,6 +246,7 @@ with st.form("edc_form",
     st.subheader("Subject Eligibility")
 
     with st.expander("Inclusion Criteria", expanded=True):
+        st.markdown("### Inclusion Criteria")
 
         age_check = st.radio(
             "Age 18 and older",
@@ -218,7 +259,7 @@ with st.form("edc_form",
             horizontal=True
         )
 
-        st.markdown("##### Heart Failure Risk Factors")
+        st.markdown("###### Heart Failure Risk Factors")
 
         col1, col2 = st.columns(2)
 
@@ -268,6 +309,7 @@ with st.form("edc_form",
     # =====================================================
 
     with st.expander("Exclusion Criteria", expanded=True):
+        st.markdown("### Exclusion Criteria")
 
         ed_patient = st.checkbox("Patient in Emergency Department")
         acute_care = st.checkbox("Patient in Acute Care Setting")
@@ -578,23 +620,62 @@ with st.form("edc_form",
 if submitted:
 
     data = {
+        # Demographics
         "UniqueIdentifier": unique_id,
         "SID": sid,
         "DateOfBirth": str(dob),
         "Age": age,
-        "Age Unit": ageunit,
+        "AgeUnit": ageunit,
         "Sex": sex,
         "Race": json.dumps(race),
         "Ethnicity": ethnicity,
+
+        # Inclusion Criteria
+        "Age18AndOlder": age_check,
+        "AsymptomaticHF": asymptomatic,
+
+        # Risk Factors
+        "Hypertension": hypertension,
+        "Prediabetes": prediabetes,
+        "Type1DM": type1_dm,
+        "Type2DM": type2_dm,
+        "Obesity": obesity,
+        "CKD": ckd,
+        "ASCVD": ascvd,
+        "StableCAD": stable_cad,
+        "PriorMI": prior_mi,
+        "KnownCAD": cad,
+        "AtrialFibrillation": afib,
+        "OtherArrhythmia": arrhythmia,
+        "ValvularHeartDisease": valve,
+        "CardiotoxicTherapy": cardiotoxic,
+        "FamilyHistoryCardiomyopathy": fam_cardiomyopathy,
+        "CardiomyopathyPredisposition": predisposition,
+
+        # Exclusion Criteria
+        "EDPatient": ed_patient,
+        "AcuteCarePatient": acute_care,
+        "PriorCurrentSymptomaticHF": prior_current_hf,
+        "AcuteDyspnea": dyspnea,
+        "ACSWithin30Days": acs,
+        "SepsisAcuteIllness": sepsis,
+        "DialysisDependentKidneyFailure": dialysis,
+
+        # Sample Information
         "TubeType": tube_type,
+        "CollectionDate": str(collection_date),
+        "CollectionTime": str(collection_time),
         "DrawDate": str(draw_date),
         "DrawTime": str(draw_time),
         "CentrifugationDate": str(centrifugation_date),
         "CentrifugationTime": str(centrifugation_time),
         "GMinutes": g_minutes,
-        "FreezeDate": str(freeze_date),
-        "FreezeTime": str(freeze_time),
-        # Record audit fields
+
+        # Frozen Storage
+        "FreezeDate": str(freeze_date) if freeze_date else "",
+        "FreezeTime": str(freeze_time) if freeze_time else "",
+
+        # Audit Trail
         "RecordSaveDateTime": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     }
 
