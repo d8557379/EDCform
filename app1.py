@@ -543,7 +543,7 @@ with st.form("edc_form",
         )
 
     collection_time = st.time_input(
-            "10. collection Time",
+            "10. Collection Time",
             value=time(0, 0, 0),
             step=1
         )
